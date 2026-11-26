@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<!-- IP Locator Pro — single-file build. Открой в браузере; для тайлов, API, DoH, STUN и MapLibre нужен интернет. -->
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="IP Locator Pro — провайдер, ASN, координаты по IPv4/IPv6, WebRTC-leak и DNS-детектор на открытых данных, без API-ключей">
+<meta name="theme-color" content="#f0fdf4">
+<title>IP Locator Pro — провайдер, координаты и DNS-детектор</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2316a34a'/%3E%3Cpath d='M12 5a5 5 0 0 1 5 5c0 3.5-5 8-5 8s-5-4.5-5-8a5 5 0 0 1 5-5z' fill='white'/%3E%3Ccircle cx='12' cy='10' r='2' fill='%2316a34a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@6.19.0/dist/maplibre-gl.css">
+<style>
+/* ===== Палитра: geo-green / network-blue / teal / amber / red ===== */
+:root{
+    --green-950:#052e16;--green-900:#14532d;--green-700:#15803d;--green-600:#16a34a;
+    --green-500:#22c55e;--green-300:#86efac;--green-100:#dcfce7;--green-50:#f0fdf4;
+    --teal-600:#0d9488;--teal-400:#2dd4bf;
+    --blue-700:#1d4ed8;--blue-600:#2563eb;--blue-100:#dbeafe;--blue-50:#eff6ff;
+    --amber-700:#b45309;--amber-500:#f59e0b;--amber-50:#fffbeb;
+    --red-800:#991b1b;--red-700:#b91c1c;--red-600:#dc2626;--red-100:#fee2e2;--red-50:#fef2f2;
+    --ink:#0f172a;--slate-600:#475569;--slate-500:#64748b;
+    --paper:#f4faf6;
+    --shadow-card:0 20px 50px -12px rgb(22 101 52/.12);
+    --font:'Plus Jakarta Sans',ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+    --mono:ui-monospace,'SF Mono',SFMono-Regular,Consolas,'Liberation Mono',Menlo,monospace;
+}
+*,::before,::after{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:var(--font);background:var(--paper);color:var(--ink);line-height:1.55;-webkit-font-smoothing:antialiased}
+h1,h3,p{margin:0}
+button{font:inherit;color:inherit}
+button:disabled{cursor:not-allowed}
+a{color:var(--green-700)}
+::selection{background:var(--green-100);color:var(--green-900)}
+:focus-visible{outline:3px solid rgb(34 197 94/.5);outline-offset:2px}
+*{scrollbar-width:thin;scrollbar-color:var(--green-300) var(--green-50)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:var(--green-50)}
+::-webkit-scrollbar-thumb{background:var(--green-300);border-radius:8px;border:2px solid var(--green-50)}
+::-webkit-scrollbar-thumb:hover{background:var(--green-500)}
+
+/* ===== Фон: аврора + зерно + точечная сетка ===== */
+.aurora{position:fixed;inset:0;z-index:-1;overflow:hidden;background:var(--paper)}
+.aurora::after{content:'';position:absolute;inset:0;background-image:radial-gradient(rgb(22 101 52/.07) 1px,transparent 1px);background-size:26px 26px}
+.blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.5}
+.b1{width:52vw;height:52vw;left:-14vw;top:-18vw;background:radial-gradient(circle,var(--green-300),transparent 65%);animation:drift1 34s ease-in-out infinite alternate}
+.b2{width:44vw;height:44vw;right:-12vw;top:6vh;background:radial-gradient(circle,#99f6e4,transparent 65%);animation:drift2 40s ease-in-out infinite alternate}
+.b3{width:40vw;height:40vw;left:22vw;bottom:-22vw;background:radial-gradient(circle,var(--blue-100),transparent 65%);animation:drift3 46s ease-in-out infinite alternate}
+.grain{position:absolute;inset:0;opacity:.05;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E")}
+@keyframes drift1{to{transform:translate(9vw,7vh) scale(1.12)}}
+@keyframes drift2{to{transform:translate(-8vw,9vh) scale(.92)}}
+@keyframes drift3{to{transform:translate(7vw,-8vh) scale(1.08)}}
+
+.shell{max-width:1180px;margin:0 auto;padding:36px 20px 64px}
+.reveal{opacity:0;animation:rise .7s cubic-bezier(.2,.7,.3,1) forwards;animation-delay:calc(var(--d,0)*90ms)}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.hidden{display:none!important}
+.mono{font-family:var(--mono)}
+.grow{flex:1;min-width:0}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.flag{width:20px;height:15px;object-fit:cover;border-radius:3px;box-shadow:0 0 0 1px rgb(15 23 42/.1);margin-right:7px;vertical-align:-2px}
+
+/* ===== Hero ===== */
+.hero{text-align:center;margin-bottom:28px}
+.logo-row{display:inline-flex;align-items:center;gap:10px;margin-bottom:18px}
+.logo-badge{display:grid;place-items:center;width:38px;height:38px;border-radius:13px;background:linear-gradient(135deg,var(--green-600),var(--teal-600));color:#fff;box-shadow:0 8px 20px -6px rgb(22 163 74/.5)}
+.logo-badge svg{width:20px;height:20px}
+.logo-name{font-weight:800;font-size:15px;color:var(--green-950)}
+.logo-name b{color:var(--green-600)}
+.logo-tag{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--blue-700);background:var(--blue-50);border:1px solid var(--blue-100);padding:4px 9px;border-radius:999px}
+.hero h1{font-size:clamp(2.5rem,6vw,3.4rem);font-weight:800;letter-spacing:-.03em;line-height:1.08;background:linear-gradient(100deg,var(--green-950),var(--green-600) 55%,var(--teal-600));-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* ===== Карточки ===== */
+.card{background:rgb(255 255 255/.92);border:1px solid var(--green-100);border-radius:2.5rem;box-shadow:var(--shadow-card);backdrop-filter:blur(8px)}
+.search-card{padding:22px;margin-bottom:22px}
+.search-row{display:flex;gap:12px;align-items:stretch}
+.input-wrap{position:relative;flex:1;display:flex;align-items:center;min-width:0}
+.input-ic{position:absolute;left:18px;display:grid;place-items:center;color:var(--green-600);pointer-events:none}
+.input-ic svg{width:20px;height:20px}
+#ipInput{width:100%;padding:18px 58px 18px 52px;font:600 17px/1.3 var(--font);color:var(--ink);background:rgb(240 253 244/.6);border:1px solid var(--green-100);border-radius:1.6rem;transition:border-color .2s,box-shadow .2s,background .2s}
+#ipInput::placeholder{color:var(--slate-500);font-weight:500}
+.input-wrap:focus-within #ipInput{border-color:var(--green-300);background:#fff;box-shadow:0 0 0 3px rgb(34 197 94/.28)}
+.input-wrap.ring-error #ipInput{border-color:var(--red-600);background:var(--red-50);box-shadow:0 0 0 3px rgb(220 38 38/.22)}
+.eraser{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:36px;height:36px;display:grid;place-items:center;border:1px solid rgb(255 255 255/.5);border-radius:12px;background:rgb(255 255 255/.55);backdrop-filter:blur(6px);color:var(--slate-500);cursor:pointer;opacity:0;pointer-events:none;transition:opacity .2s,transform .15s,background .2s,color .2s}
+.eraser svg{width:18px;height:18px}
+.eraser.visible{opacity:1;pointer-events:auto}
+.eraser:hover{background:#fff;color:var(--green-700);transform:translateY(-50%) scale(1.08)}
+.input-error{margin:10px 4px 0;font-size:13px;font-weight:600;color:var(--red-700)}
+.search-btns{display:flex;gap:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;border:0;cursor:pointer;font-weight:800;font-size:15px;padding:0 26px;border-radius:1.6rem;color:#fff;transition:transform .15s,box-shadow .2s,filter .2s;white-space:nowrap}
+.btn-ic{display:grid;place-items:center}
+.btn-ic svg{width:19px;height:19px}
+.btn-primary{background:linear-gradient(135deg,var(--green-600),var(--green-700));box-shadow:0 12px 26px -10px rgb(22 163 74/.55)}
+.btn-accent{background:linear-gradient(135deg,var(--blue-600),var(--blue-700));box-shadow:0 12px 26px -10px rgb(37 99 235/.5)}
+.btn-teal{background:linear-gradient(135deg,var(--teal-600),var(--green-700));box-shadow:0 12px 26px -10px rgb(13 148 136/.5)}
+.btn-danger{background:linear-gradient(135deg,var(--red-600),var(--red-700));padding:12px 22px;border-radius:999px;font-size:14px}
+.btn-ghost{background:#fff;color:var(--slate-600);border:1px solid var(--green-100);padding:12px 22px;border-radius:999px;font-size:14px}
+.btn-sm{padding:11px 18px;font-size:13.5px;border-radius:1.1rem}
+.btn:hover{transform:translateY(-2px);filter:brightness(1.05)}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.55;transform:none!important;box-shadow:none!important;cursor:not-allowed;filter:none}
+.btn-ghost:hover{color:var(--green-700)}
+.suggest-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px}
+.suggest-label{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--slate-500)}
+.suggest-label svg{width:14px;height:14px;color:var(--amber-700)}
+.chips{display:inline-flex;flex-wrap:wrap;gap:8px}
+.chip{font:600 13px var(--mono);color:var(--green-900);background:var(--green-50);border:1px solid var(--green-100);padding:7px 13px;border-radius:999px;cursor:pointer;transition:background .15s,transform .15s}
+.chip:hover{background:var(--green-100);transform:translateY(-1px)}
+.chip:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.hist-item{display:inline-flex;align-items:center;gap:2px}
+.chip-x{width:18px;height:18px;border:0;border-radius:50%;background:transparent;color:var(--slate-500);display:grid;place-items:center;cursor:pointer;opacity:0;transition:opacity .15s,background .15s,color .15s}
+.chip-x svg{width:11px;height:11px}
+.hist-item:hover .chip-x,.hist-item:focus-within .chip-x{opacity:1}
+.chip-x:hover{background:var(--red-100);color:var(--red-700)}
+@media (hover:none){.chip-x{opacity:.6}}
+.link-btn{border:0;background:none;color:var(--slate-500);font-size:12px;font-weight:600;cursor:pointer;text-decoration:underline}
+.link-btn:hover{color:var(--red-700)}
+
+/* ===== Сеть и провайдер ===== */
+.net-card{padding:22px;margin-bottom:22px;border-color:var(--blue-100);animation:rise .45s cubic-bezier(.2,.7,.3,1)}
+.net-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.net-ic{display:grid;place-items:center;width:46px;height:46px;border-radius:15px;background:var(--blue-100);color:var(--blue-600);flex:none}
+.net-ic svg{width:22px;height:22px}
+.net-title{min-width:0}
+.net-title h3{font-size:17px;font-weight:800}
+.net-ip-line{display:flex;align-items:center;flex-wrap:wrap;gap:7px;font-size:13.5px;color:var(--slate-600)}
+.net-ip-line .mono{font-weight:700;color:var(--blue-700);font-size:14.5px}
+.net-time{font-size:11px;color:var(--slate-500);background:#f8fafc;border:1px solid #e2e8f0;padding:3px 8px;border-radius:999px}
+.icon-btn{display:grid;place-items:center;width:28px;height:28px;border:1px solid var(--green-100);border-radius:9px;background:#fff;color:var(--slate-500);cursor:pointer;transition:color .15s,border-color .15s,transform .15s;flex:none}
+.icon-btn svg{width:14px;height:14px}
+.icon-btn:hover{color:var(--green-700);border-color:var(--green-300);transform:translateY(-1px)}
+.icon-btn:disabled{opacity:.5;cursor:not-allowed}
+.dns-badge{margin-left:auto;display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:800;color:#fff;background:linear-gradient(120deg,var(--blue-600),var(--teal-600));padding:8px 14px;border-radius:999px;box-shadow:0 10px 22px -8px rgb(37 99 235/.5);border:0;cursor:pointer}
+.dns-badge svg{width:14px;height:14px}
+.net-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.stat{border-radius:1.2rem;padding:15px 16px}
+.stat.blue{background:var(--blue-50);border:1px solid var(--blue-100)}
+.stat-ic{display:grid;place-items:center;width:22px;height:22px;margin-bottom:8px;color:var(--blue-600)}
+.stat-ic svg{width:19px;height:19px}
+.stat-label{font-size:10.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--slate-500);margin-bottom:3px}
+.stat-value{font-size:15.5px;font-weight:700;overflow-wrap:anywhere}
+.honest-note{display:flex;gap:9px;align-items:flex-start;margin-top:14px;font-size:12.5px;color:var(--slate-600);background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:12px 14px}
+.honest-note svg{width:16px;height:16px;flex:none;color:var(--slate-500);margin-top:1px}
+
+/* ===== Основная сетка ===== */
+.main-grid{display:grid;grid-template-columns:340px 1fr;gap:22px;align-items:start}
+.side-col{display:flex;flex-direction:column;gap:16px}
+.acc-card{padding:22px;border-radius:2rem}
+.acc-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+.acc-label{font-size:11px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--green-700)}
+.acc-val{font-size:24px;font-weight:800;color:var(--green-700);font-variant-numeric:tabular-nums}
+.acc-track{height:12px;border-radius:999px;background:var(--green-100);overflow:hidden}
+.acc-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--green-500),var(--teal-400));transition:width 1s cubic-bezier(.4,0,.2,1)}
+.acc-type{margin-top:10px;font-size:12px;font-weight:600;color:var(--slate-500);text-align:center}
+.stat-card{display:flex;align-items:center;gap:14px;padding:18px 20px;border-radius:1.7rem}
+.stat-card .stat-ic{width:44px;height:44px;border-radius:14px;margin:0;flex:none}
+.stat-card .stat-ic svg{width:20px;height:20px}
+.stat-ic.green{background:var(--green-100);color:var(--green-700)}
+.stat-ic.amber{background:var(--amber-50);color:var(--amber-700)}
+.stat-ic.teal{background:#ccfbf1;color:var(--teal-600)}
+.stat-card .stat-value{font-size:16px}
+
+/* ===== Карта (+критичный subset стилей MapLibre как fallback) ===== */
+.map-card{position:relative;padding:12px;border-radius:3rem}
+#map{height:500px;border-radius:2.2rem;overflow:hidden;background:var(--green-50)}
+.maplibregl-map{position:relative;overflow:hidden;-webkit-tap-highlight-color:transparent}
+.maplibregl-canvas{position:absolute;left:0;top:0}
+.maplibregl-canvas-container.maplibregl-interactive{cursor:grab}
+.maplibregl-canvas-container.maplibregl-interactive:active{cursor:grabbing}
+.maplibregl-ctrl-top-right{position:absolute;top:0;right:0;z-index:2}
+.maplibregl-ctrl-bottom-right{position:absolute;right:0;bottom:0;z-index:2}
+.maplibregl-ctrl-group{background:#fff;margin:10px 10px 0 0;border-radius:12px!important;overflow:hidden;box-shadow:0 4px 14px rgb(5 46 22/.14)!important}
+.maplibregl-ctrl-group button{width:29px;height:29px;display:block;padding:0;border:0;background:#fff;cursor:pointer}
+.maplibregl-ctrl-group button+button{border-top:1px solid #e2e8f0}
+.maplibregl-ctrl button .maplibregl-ctrl-icon{display:block;width:100%;height:100%;background-repeat:no-repeat;background-position:50%}
+.maplibregl-ctrl-attrib{background:rgb(255 255 255/.75);padding:0 5px;font-family:var(--font);font-size:10.5px;border-radius:10px 0 0 0}
+.maplibregl-marker{position:absolute;top:0;left:0;will-change:transform}
+.map-overlay{position:absolute;inset:12px;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;border-radius:2.2rem;background:rgb(255 255 255/.88);backdrop-filter:blur(6px);text-align:center;padding:24px}
+.map-overlay p{font-size:13.5px;font-weight:700;color:#166534}
+.map-overlay.error{background:rgb(254 242 242/.95)}
+.map-overlay.error h3{font-size:17px;font-weight:800;color:var(--red-800)}
+.map-overlay.error p{color:var(--red-700);font-weight:600;max-width:340px}
+.err-ic{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--red-100);color:var(--red-600)}
+.err-ic svg{width:26px;height:26px}
+.err-btns{display:flex;gap:10px}
+.spin{width:44px;height:44px;border-radius:50%;border:3px solid var(--green-100);border-top-color:var(--green-600);animation:spin 1s linear infinite}
+.spin.small{width:18px;height:18px;border-width:2px;border-color:rgb(255 255 255/.4);border-top-color:#fff}
+.spin.small.dark{border-color:rgb(22 163 74/.25);border-top-color:var(--green-600)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.marker-pin{position:relative;width:22px;height:22px}
+.marker-dot{position:absolute;inset:3px;border-radius:50%;background:var(--green-600);border:3px solid #fff;box-shadow:0 2px 8px rgb(5 46 22/.45)}
+.marker-ring{position:absolute;inset:-7px;border-radius:50%;border:2px solid var(--green-500);animation:pulse 2s ease-out infinite}
+@keyframes pulse{0%{transform:scale(.6);opacity:.9}100%{transform:scale(1.7);opacity:0}}
+
+/* ===== DNS-детектор ===== */
+.dns-card{padding:22px;margin-top:22px;border-color:#99f6e4}
+.dns-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.dns-ic{display:grid;place-items:center;width:46px;height:46px;border-radius:15px;background:#ccfbf1;color:var(--teal-600);flex:none}
+.dns-ic svg{width:22px;height:22px}
+.dns-head h3{font-size:17px;font-weight:800}
+.dns-sub{font-size:12.5px;color:var(--slate-600);margin-top:2px}
+
+/* WebRTC leak */
+.webrtc-panel{background:#fff;border:1px solid var(--green-100);border-radius:1.4rem;padding:16px;margin-bottom:16px}
+.wr-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.wr-ic{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:var(--blue-100);color:var(--blue-600);flex:none}
+.wr-ic svg{width:18px;height:18px}
+.wr-title{font-size:14px;font-weight:800;display:flex;align-items:center;gap:6px}
+.wr-title .wr-info{display:grid;place-items:center;color:var(--slate-500);cursor:help}
+.wr-title .wr-info svg{width:13px;height:13px}
+.wr-sub{font-size:12px;color:var(--slate-600)}
+.wr-result{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-height:38px}
+.wr-status{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--slate-500)}
+.wr-status.err{color:var(--red-700)}
+.wr-chip{display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px;padding:7px 13px;border-radius:14px;border:1px solid #99f6e4;background:#ccfbf1;color:var(--teal-600);cursor:pointer;transition:transform .15s,box-shadow .2s,background .2s;text-align:left}
+.wr-chip:hover{transform:translateY(-2px);box-shadow:0 8px 18px -10px rgb(13 148 136/.6)}
+.wr-chip:active{transform:scale(.96)}
+.wr-chip .wr-ip{font:700 13px var(--mono)}
+.wr-chip .wr-type{font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
+.wr-chip.active{background:linear-gradient(120deg,var(--teal-600),var(--green-600));border-color:transparent;color:#fff;box-shadow:0 10px 22px -10px rgb(13 148 136/.7)}
+.wr-chip.priv{background:#f8fafc;border-color:#e2e8f0;color:var(--slate-500);cursor:default}
+.wr-chip.priv:hover{transform:none;box-shadow:none}
+
+/* Whoami-резолверы */
+.resolver-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:16px}
+.resolver-card{background:#fff;border:1px solid var(--green-100);border-radius:1.2rem;padding:14px 16px;transition:border-color .2s,box-shadow .2s}
+.resolver-card.ok{border-color:var(--green-300);box-shadow:0 8px 20px -12px rgb(22 163 74/.4)}
+.resolver-card.fail{border-color:var(--red-100)}
+.rc-top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.rc-dot{width:9px;height:9px;border-radius:50%;background:var(--slate-500);flex:none}
+.resolver-card.ok .rc-dot{background:var(--green-500);box-shadow:0 0 0 3px rgb(34 197 94/.2)}
+.resolver-card.fail .rc-dot{background:var(--red-600)}
+.resolver-card.loading .rc-dot{background:var(--amber-500);animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.3}}
+.rc-name{font-weight:800;font-size:14px}
+.rc-dnssec{margin-left:auto;font-size:9.5px;font-weight:800;letter-spacing:.04em;color:var(--green-700);background:var(--green-100);padding:3px 7px;border-radius:999px;display:inline-flex;align-items:center;gap:4px}
+.rc-dnssec svg{width:10px;height:10px}
+.rc-ip{font-size:14px;font-weight:700;color:var(--blue-700);margin-bottom:8px;overflow-wrap:anywhere}
+.resolver-card.fail .rc-ip{color:var(--slate-500);font-weight:600;font-size:12.5px}
+.rc-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;min-height:18px}
+.rc-latency{font-size:12px;font-weight:700;color:var(--slate-600)}
+.rc-use{border:0;background:none;color:var(--teal-600);font-size:11.5px;font-weight:800;cursor:pointer;text-decoration:underline;padding:0}
+.rc-use:hover{color:var(--green-700)}
+.rc-bar{height:6px;border-radius:999px;background:var(--green-50);overflow:hidden}
+.rc-bar i{display:block;height:100%;border-radius:999px;background:var(--green-500);transition:width .6s cubic-bezier(.4,0,.2,1),background .3s}
+
+/* Детектор провайдера */
+.provider-detector{background:#f8fafc;border:1px solid #e2e8f0;border-radius:1.4rem;padding:16px}
+.pd-label{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--slate-500);margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.pd-label svg{width:14px;height:14px;color:var(--teal-600)}
+.pd-input-row{display:flex;gap:10px;margin-bottom:10px}
+.pd-wrap #pdInput{width:100%;padding:13px 16px 13px 44px;font:600 15px/1.3 var(--font);color:var(--ink);background:#fff;border:1px solid var(--green-100);border-radius:1.1rem;transition:border-color .2s,box-shadow .2s}
+.pd-wrap:focus-within #pdInput{border-color:var(--green-300);box-shadow:0 0 0 3px rgb(34 197 94/.25)}
+.pd-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.pd-chip{font:600 12px var(--mono);color:var(--teal-600);background:#ccfbf1;border:1px solid #99f6e4;padding:5px 10px;border-radius:999px;cursor:pointer;transition:background .15s}
+.pd-chip:hover{background:#99f6e4}
+.pd-result{animation:rise .4s}
+.pd-anim{animation:rise .3s cubic-bezier(.2,.7,.3,1)}
+.pd-loading,.pd-error{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600;color:var(--slate-600);padding:8px 0}
+.pd-error{color:var(--red-700)}
+.pd-main{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.pd-provider{font-size:18px;font-weight:800;color:var(--green-900)}
+.pd-ip{font-size:14px;font-weight:700;color:var(--blue-700)}
+.pd-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}
+.pd-grid>div{background:#fff;border:1px solid var(--green-100);border-radius:10px;padding:9px 12px}
+.pd-grid label{display:block;font-size:9.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--slate-500);margin-bottom:2px}
+.pd-grid span{font-size:13.5px;font-weight:700;overflow-wrap:anywhere}
+.pd-sources{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pd-sources .src-note{font-size:11px;color:var(--slate-500);margin-right:2px}
+.src-tag{font-size:10.5px;font-weight:800;font-family:inherit;padding:5px 10px;border-radius:999px;border:0;display:inline-flex;align-items:center;gap:5px;cursor:pointer;transition:transform .15s,opacity .2s,box-shadow .2s}
+.src-tag svg{width:11px;height:11px}
+.src-tag:hover{transform:translateY(-1px);box-shadow:0 6px 14px -8px rgb(15 23 42/.4)}
+.src-tag:active{transform:scale(.93)}
+.src-tag.on{opacity:1}
+.src-tag.off{opacity:.4}
+.src-tag.off:hover{opacity:.65}
+.src-tag.db{background:var(--green-100);color:var(--green-700)}
+.src-tag.ptr{background:var(--blue-100);color:var(--blue-700)}
+.src-tag.asn{background:#ccfbf1;color:var(--teal-600)}
+
+/* ===== Скелетоны и тосты ===== */
+.skeleton{color:transparent!important;background:linear-gradient(90deg,#e2e8f0 25%,#f1f5f9 50%,#e2e8f0 75%);background-size:200% 100%;animation:shimmer 1.1s linear infinite;border-radius:8px;user-select:none}
+@keyframes shimmer{to{background-position:-200% 0}}
+.toasts{position:fixed;right:20px;bottom:20px;z-index:3000;display:flex;flex-direction:column;gap:10px;max-width:min(400px,calc(100vw - 32px))}
+.toast{display:flex;align-items:center;gap:10px;background:var(--ink);color:#f8fafc;font-size:13.5px;font-weight:600;padding:12px 16px;border-radius:14px;border-left:4px solid var(--slate-500);box-shadow:0 16px 40px -12px rgb(15 23 42/.5);animation:toast-in .3s cubic-bezier(.2,.7,.3,1)}
+.toast-ic{display:grid;place-items:center;flex:none}
+.toast-ic svg{width:17px;height:17px}
+.toast-msg{flex:1;min-width:0;overflow-wrap:anywhere}
+.toast-act{border:0;background:none;color:var(--green-300);font-weight:800;font-size:13px;cursor:pointer;text-decoration:underline;flex:none;padding:2px 4px}
+.toast-act:hover{color:var(--green-500)}
+.t-success{border-left-color:var(--green-500)}.t-success .toast-ic{color:var(--green-500)}
+.t-error{border-left-color:var(--red-600)}.t-error .toast-ic{color:#f87171}
+.t-info{border-left-color:var(--blue-600)}.t-info .toast-ic{color:#60a5fa}
+.toast.out{animation:toast-out .3s forwards}
+@keyframes toast-in{from{opacity:0;transform:translateY(14px)}}
+@keyframes toast-out{to{opacity:0;transform:translateY(10px)}}
+
+.foot{margin-top:30px;text-align:center;font-size:12px;color:var(--slate-500)}
+.foot a{font-weight:600}
+.foot-dim{margin-top:5px;opacity:.85}
+
+@media (max-width:1024px){
+    .main-grid{grid-template-columns:1fr}
+    .net-grid{grid-template-columns:repeat(2,1fr)}
+}
+@media (max-width:768px){
+    .search-row{flex-direction:column}
+    .search-btns .btn{flex:1;padding:16px 14px}
+    .dns-badge{margin-left:0}
+}
+@media (max-width:560px){
+    .search-btns{flex-direction:column}
+    .net-grid{grid-template-columns:1fr}
+    .resolver-grid{grid-template-columns:1fr}
+    .pd-grid{grid-template-columns:1fr}
+    .pd-input-row{flex-direction:column}
+    #map{height:380px}
+    .shell{padding:24px 14px 48px}
+    .toasts{left:16px;right:16px;max-width:none}
+}
+@media (prefers-reduced-motion:reduce){
+    *,::before,::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+    .reveal{opacity:1}
+    html{scroll-behavior:auto}
+}
+</style>
+</head>
+<body>
+<div class="aurora" aria-hidden="true">
+    <i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i>
+    <div class="grain"></div>
+</div>
+
+<main class="shell">
+    <header class="hero reveal" style="--d:0">
+        <div class="logo-row">
+            <span class="logo-badge"><i data-lucide="map-pin"></i></span>
+            <span class="logo-name">IP Locator <b>Pro</b></span>
+            <span class="logo-tag">open data</span>
+        </div>
+        <h1>IP Локатор</h1>
+    </header>
+
+    <section class="card search-card reveal" style="--d:1">
+        <div class="search-row">
+            <div class="input-wrap" id="inputWrap">
+                <span class="input-ic"><i data-lucide="search"></i></span>
+                <label class="sr-only" for="ipInput">IP-адрес</label>
+                <input id="ipInput" type="text" autocomplete="off" spellcheck="false"
+                       placeholder="Введите IP — например 8.8.8.8 или 2001:4860:4860::8888">
+                <button id="clearInputBtn" class="eraser" title="Очистить" aria-label="Очистить"><i data-lucide="eraser"></i></button>
+            </div>
+            <div class="search-btns">
+                <button id="searchBtn" class="btn btn-primary" onclick="lookupIP()">
+                    <span>Найти</span><span class="btn-ic"><i data-lucide="arrow-right"></i></span>
+                </button>
+                <button id="detectBtn" class="btn btn-accent" onclick="detectMyIP(this)">
+                    <span class="btn-ic"><i data-lucide="map-pin"></i></span><span>Мы нашли ваш IP</span>
+                </button>
+            </div>
+        </div>
+        <p id="inputError" class="input-error hidden" role="alert"></p>
+        <div class="suggest-row">
+            <span class="suggest-label"><i data-lucide="zap"></i>Примеры</span>
+            <button class="chip" data-ip="8.8.8.8">8.8.8.8</button>
+            <button class="chip" data-ip="1.1.1.1">1.1.1.1</button>
+            <button class="chip" data-ip="9.9.9.9">9.9.9.9</button>
+            <button class="chip" data-ip="2001:4860:4860::8888">2001:4860:4860::8888</button>
+        </div>
+        <div class="suggest-row hidden" id="historyRow">
+            <span class="suggest-label"><i data-lucide="history"></i>Недавние</span>
+            <span id="historyChips" class="chips"></span>
+            <button class="link-btn" id="historyClear">очистить</button>
+        </div>
+    </section>
+
+    <section id="netInfo" class="card net-card hidden">
+        <div class="net-head">
+            <span class="net-ic"><i data-lucide="globe"></i></span>
+            <div class="net-title">
+                <h3>Сеть и провайдер</h3>
+                <p class="net-ip-line">
+                    <span id="netSource">IP-адрес</span>:&nbsp;<span id="netIP" class="mono">—</span>
+                    <button class="icon-btn" id="copyIPBtn" title="Скопировать IP" aria-label="Скопировать IP"><i data-lucide="copy"></i></button>
+                    <span id="netTime" class="net-time mono"></span>
+                </p>
+            </div>
+            <button id="dnsBadge" class="dns-badge hidden" title="Определить провайдера этого DNS"><i data-lucide="shield-check"></i><span id="dnsBadgeText"></span></button>
+        </div>
+        <div class="net-grid">
+            <div class="stat blue"><span class="stat-ic"><i data-lucide="building"></i></span><p class="stat-label">Провайдер (ISP)</p><p class="stat-value" id="netISP">—</p></div>
+            <div class="stat blue"><span class="stat-ic"><i data-lucide="hash"></i></span><p class="stat-label">ASN</p><p class="stat-value mono" id="netASN">—</p></div>
+            <div class="stat blue"><span class="stat-ic"><i data-lucide="network"></i></span><p class="stat-label">Организация</p><p class="stat-value" id="netOrg">—</p></div>
+            <div class="stat blue"><span class="stat-ic"><i data-lucide="globe"></i></span><p class="stat-label">Страна</p><p class="stat-value" id="netCountry">—</p></div>
+            <div class="stat blue"><span class="stat-ic"><i data-lucide="clock"></i></span><p class="stat-label">Часовой пояс</p><p class="stat-value mono" id="netTZ">—</p></div>
+            <div class="stat blue"><span class="stat-ic"><i data-lucide="info"></i></span><p class="stat-label">Тип адреса</p><p class="stat-value mono" id="netType">—</p></div>
+        </div>
+        <p class="honest-note"><i data-lucide="info"></i><span>Браузер физически не может увидеть ваш системный DNS-резолвер. Здесь — реальный провайдер IP-адреса по данным ASN; совпадения с известными публичными DNS отмечаются значком.</span></p>
+    </section>
+
+    <div class="main-grid">
+        <div class="side-col">
+            <section class="card acc-card reveal" style="--d:2">
+                <div class="acc-head">
+                    <span class="acc-label">Точность данных</span>
+                    <span id="accuracyVal" class="acc-val">0%</span>
+                </div>
+                <div class="acc-track"><div id="accuracyBar" class="acc-fill" style="width:0%"></div></div>
+                <p id="accuracyType" class="acc-type">Введите IP, чтобы оценить полноту геоданных</p>
+            </section>
+            <section class="card stat-card reveal" style="--d:3">
+                <span class="stat-ic green"><i data-lucide="map-pin"></i></span>
+                <div class="grow"><p class="stat-label">Город</p><p class="stat-value" id="resCity">—</p></div>
+            </section>
+            <section class="card stat-card reveal" style="--d:4">
+                <span class="stat-ic amber"><i data-lucide="globe"></i></span>
+                <div class="grow"><p class="stat-label">Регион</p><p class="stat-value" id="resRegion">—</p></div>
+            </section>
+            <section class="card stat-card reveal" style="--d:5">
+                <span class="stat-ic teal"><i data-lucide="hash"></i></span>
+                <div class="grow"><p class="stat-label">Координаты</p><p class="stat-value mono" id="resCoords">—</p></div>
+                <button class="icon-btn" id="copyCoordsBtn" title="Скопировать координаты" aria-label="Скопировать координаты"><i data-lucide="copy"></i></button>
+            </section>
+        </div>
+
+        <section class="card map-card reveal" style="--d:3">
+            <div id="map"></div>
+            <div id="mapLoader" class="map-overlay hidden">
+                <div class="spin"></div>
+                <p>Получение данных…</p>
+            </div>
+            <div id="mapError" class="map-overlay error hidden">
+                <span class="err-ic"><i data-lucide="alert-triangle"></i></span>
+                <h3>Карта недоступна</h3>
+                <p>Не удалось загрузить тайлы (сеть или WebGL2). Информация об IP показана слева.</p>
+                <div class="err-btns">
+                    <button class="btn btn-danger" onclick="hideMapError()">Понятно</button>
+                    <button class="btn btn-ghost" onclick="window.MapView&amp;&amp;MapView.retry()">Повторить</button>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- ===== DNS-детектор: WebRTC leak + whoami + провайдер по IP ===== -->
+    <section class="card dns-card reveal" style="--d:6">
+        <div class="dns-head">
+            <span class="dns-ic"><i data-lucide="shield-check"></i></span>
+            <div class="grow">
+                <h3>DNS-детектор</h3>
+                <p class="dns-sub">WebRTC-leak, живой whoami-опрос DoH-резолверов и провайдер по реальным PTR и ASN</p>
+            </div>
+            <button id="probeBtn" class="btn btn-teal btn-sm" onclick="probeResolvers(this)">
+                <span class="btn-ic"><i data-lucide="zap"></i></span><span>Проверить резолверы</span>
+            </button>
+        </div>
+
+        <div class="webrtc-panel">
+            <div class="wr-head">
+                <span class="wr-ic"><i data-lucide="network"></i></span>
+                <div class="grow">
+                    <p class="wr-title">WebRTC leak
+                        <span class="wr-info" title="STUN (srflx) показывает ваш публичный IP, как его видит WebRTC. Это не системный DNS-резолвер — браузеру он недоступен. Найденный публичный IP автоматически подставляется в детектор провайдера ниже."><i data-lucide="info"></i></span>
+                    </p>
+                    <p class="wr-sub">Публичный IP через STUN — сам подставляется в детектор провайдера</p>
+                </div>
+                <button id="webrtcBtn" class="btn btn-accent btn-sm" onclick="runWebRTC(this)">
+                    <span class="btn-ic"><i data-lucide="zap"></i></span><span>Повторить</span>
+                </button>
+            </div>
+            <div id="webrtcResult" class="wr-result"></div>
+        </div>
+
+        <div id="resolverGrid" class="resolver-grid"></div>
+
+        <div class="provider-detector">
+            <p class="pd-label"><i data-lucide="network"></i>Детектор DNS-провайдера по IP</p>
+            <div class="pd-input-row">
+                <div class="input-wrap pd-wrap">
+                    <span class="input-ic"><i data-lucide="search"></i></span>
+                    <label class="sr-only" for="pdInput">IP резолвера</label>
+                    <input id="pdInput" type="text" autocomplete="off" spellcheck="false" placeholder="IP резолвера — например 8.8.8.8">
+                </div>
+                <button id="pdBtn" class="btn btn-primary btn-sm" onclick="detectProviderUI(this)">
+                    <span class="btn-ic"><i data-lucide="arrow-right"></i></span><span>Определить</span>
+                </button>
+            </div>
+            <div class="pd-chips">
+                <button class="pd-chip" data-pd-ip="8.8.8.8">8.8.8.8</button>
+                <button class="pd-chip" data-pd-ip="1.1.1.1">1.1.1.1</button>
+                <button class="pd-chip" data-pd-ip="9.9.9.9">9.9.9.9</button>
+                <button class="pd-chip" data-pd-ip="208.67.222.222">208.67.222.222</button>
+                <button class="pd-chip" data-pd-ip="94.140.14.14">94.140.14.14</button>
+                <button class="pd-chip" data-pd-ip="77.88.8.8">77.88.8.8</button>
+            </div>
+            <div id="pdResult" class="pd-result hidden"></div>
+        </div>
+    </section>
+
+    <footer class="foot reveal" style="--d:7">
+        <p>Данные: <a href="https://ipwhois.io" target="_blank" rel="noopener">ipwho.is</a> ·
+           DNS: Google / Cloudflare DoH + Akamai whoami · STUN: Google / Cloudflare ·
+           Тайлы: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © OpenMapTiles ©
+           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">участники OpenStreetMap</a> ·
+           Карта: <a href="https://maplibre.org" target="_blank" rel="noopener">MapLibre GL</a> (BSD-3) · Иконки: Lucide/Feather (ISC)</p>
+        <p class="foot-dim">Подсказка: <b>/</b> — фокус на поле, <b>Enter</b> — поиск. Геолокация по IP приблизительна и не является точным адресом.</p>
+    </footer>
+</main>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<noscript><p style="text-align:center;padding:20px">Для работы приложения нужен JavaScript.</p></noscript>
+
+<!-- DNS-база: только реальные публичные резолверы, без синтетики -->
+<script type="application/json" id="dnsData">
+[
+{"ip": "8.8.8.8", "provider": "Google Public DNS", "country": "US"},
+{"ip": "8.8.4.4", "provider": "Google Public DNS", "country": "US"},
+{"ip": "2001:4860:4860::8888", "provider": "Google Public DNS", "country": "US"},
+{"ip": "2001:4860:4860::8844", "provider": "Google Public DNS", "country": "US"},
+{"ip": "1.1.1.1", "provider": "Cloudflare DNS", "country": "US"},
+{"ip": "1.0.0.1", "provider": "Cloudflare DNS", "country": "US"},
+{"ip": "2606:4700:4700::1111", "provider": "Cloudflare DNS", "country": "US"},
+{"ip": "2606:4700:4700::1001", "provider": "Cloudflare DNS", "country": "US"},
+{"ip": "9.9.9.9", "provider": "Quad9", "country": "CH"},
+{"ip": "149.112.112.112", "provider": "Quad9", "country": "CH"},
+{"ip": "2620:fe::fe", "provider": "Quad9", "country": "CH"},
+{"ip": "208.67.222.222", "provider": "OpenDNS (Cisco)", "country": "US"},
+{"ip": "208.67.220.220", "provider": "OpenDNS (Cisco)", "country": "US"},
+{"ip": "2620:119:35::35", "provider": "OpenDNS (Cisco)", "country": "US"},
+{"ip": "2620:119:53::53", "provider": "OpenDNS (Cisco)", "country": "US"},
+{"ip": "94.140.14.14", "provider": "AdGuard DNS", "country": "CY"},
+{"ip": "94.140.15.15", "provider": "AdGuard DNS", "country": "CY"},
+{"ip": "2a10:50c0::ad1:ff", "provider": "AdGuard DNS", "country": "CY"},
+{"ip": "77.88.8.8", "provider": "Yandex DNS", "country": "RU"},
+{"ip": "77.88.8.1", "provider": "Yandex DNS", "country": "RU"},
+{"ip": "2a02:6b8::feed:0ff", "provider": "Yandex DNS", "country": "RU"},
+{"ip": "185.228.168.9", "provider": "CleanBrowsing", "country": "US"},
+{"ip": "185.228.169.9", "provider": "CleanBrowsing", "country": "US"},
+{"ip": "76.76.2.0", "provider": "Control D", "country": "CA"},
+{"ip": "76.76.10.0", "provider": "Control D", "country": "CA"},
+{"ip": "4.2.2.1", "provider": "Level3 / Lumen", "country": "US"},
+{"ip": "4.2.2.2", "provider": "Level3 / Lumen", "country": "US"},
+{"ip": "64.6.64.6", "provider": "Verisign Public DNS", "country": "US"},
+{"ip": "156.154.70.1", "provider": "Neustar UltraDNS", "country": "US"},
+{"ip": "8.26.56.26", "provider": "Comodo Secure DNS", "country": "US"}
+]
+</script>
+
+<script>
+'use strict';
+/* ================= Иконки (Feather/Lucide, ISC) ================= */
+const svg = (body, sw = 2) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+const icons = {
+    search: svg('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>'),
+    'arrow-right': svg('<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>'),
+    eraser: svg('<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.9-9.9c1-1 2.5-1 3.4 0l4.4 4.4c1 1 1 2.5 0 3.4L7 21Z"/><path d="m22 21-12 0"/><path d="m5 11 9 9"/>', 1.5),
+    'map-pin': svg('<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>'),
+    globe: svg('<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>'),
+    building: svg('<rect x="4" y="2" width="16" height="20" rx="2" ry="2"/><line x1="9" y1="2" x2="9" y2="20"/><line x1="15" y1="2" x2="15" y2="20"/><line x1="9" y1="10" x2="15" y2="10"/>'),
+    hash: svg('<line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/>'),
+    'alert-triangle': svg('<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>'),
+    info: svg('<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>'),
+    copy: svg('<rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'),
+    check: svg('<polyline points="20 6 9 17 4 12"/>'),
+    clock: svg('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>'),
+    'shield-check': svg('<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1 1 0 0 1 1.52 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>'),
+    network: svg('<rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/>'),
+    history: svg('<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>'),
+    zap: svg('<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>'),
+    lock: svg('<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'),
+    x: svg('<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>', 2.5)
+};
+function replaceIcons() {
+    document.querySelectorAll('[data-lucide]').forEach(el => {
+        const div = document.createElement('div');
+        div.innerHTML = icons[el.getAttribute('data-lucide')] || '';
+        const icon = div.firstElementChild;
+        if (!icon) return;
+        const cls = el.getAttribute('class');
+        if (cls) icon.setAttribute('class', cls);
+        el.replaceWith(icon);
+    });
+}
+
+/* ================= Общее ================= */
+const $ = id => document.getElementById(id);
+const GEO_API = ip => `https://ipwho.is/${encodeURIComponent(ip)}`;
+const SELF_API = 'https://api.ipify.org?format=json';
+const HISTORY_KEY = 'iploc.history.v1';
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ccFlag = cc => `https://cdn.ipwhois.io/flags/${String(cc).toLowerCase()}.svg`;
+
+let isProcessing = false;
+let lastCoords = '';
+let accAnim = 0, pdAnim = 0, wrAnim = 0;
+let errTimer, vt;
+const dnsIndex = {};
+const srcState = { db: true, ptr: true, asn: true };
+let lastProviderRaw = null;
+
+const IPV4_RE = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
+function validateIP(ip) {
+    if (typeof ip !== 'string') return false;
+    ip = ip.trim();
+    if (IPV4_RE.test(ip)) return true;
+    if (!ip.includes(':')) return false;
+    const sides = ip.split('::');
+    if (sides.length > 2) return false;
+    const groups = sides.flatMap(s => (s ? s.split(':') : []));
+    let n = 0;
+    const last = groups[groups.length - 1] || '';
+    if (last.includes('.')) {
+        if (!IPV4_RE.test(last) || !ip.endsWith(last)) return false;
+        groups.pop();
+        n = 2;
+    }
+    if (!groups.every(g => /^[0-9a-fA-F]{1,4}$/.test(g))) return false;
+    n += groups.length;
+    return sides.length === 2 ? n < 8 : n === 8;
+}
+function canonIP(ip) {
+    if (!ip.includes(':')) return ip;
+    try { return new URL(`http://[${ip}]/`).hostname.slice(1, -1); }
+    catch { return ip.toLowerCase(); }
+}
+function isPrivateIP(ip) {
+    if (ip.includes(':')) {
+        const l = ip.toLowerCase();
+        return l === '::1' || l.startsWith('fe80') || l.startsWith('fc') || l.startsWith('fd');
+    }
+    const [a, b] = ip.split('.').map(Number);
+    return a === 0 || a === 10 || a === 127 ||
+        (a === 172 && b >= 16 && b <= 31) ||
+        (a === 192 && b === 168) ||
+        (a === 169 && b === 254) ||
+        (a === 100 && b >= 64 && b <= 127);
+}
+try {
+    for (const e of JSON.parse($('dnsData').textContent)) dnsIndex[canonIP(e.ip)] = e;
+} catch (e) { console.warn('DNS-база не прочитана:', e); }
+
+async function fetchJSON(url, ms = 12000) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), ms);
+    try {
+        let res;
+        try { res = await fetch(url, { signal: ctl.signal }); }
+        catch (e) {
+            throw new Error(e.name === 'AbortError'
+                ? 'Таймаут запроса — проверьте сеть.'
+                : 'Сеть недоступна или API заблокирован (CORS).');
+        }
+        if (res.status === 429) throw new Error('Слишком много запросов к API — подождите минуту.');
+        const text = await res.text();
+        try { return JSON.parse(text); }
+        catch { throw new Error(`API вернул не-JSON (HTTP ${res.status}).`); }
+    } finally { clearTimeout(t); }
+}
+
+function toast(msg, kind = 'info', action = null) {
+    const box = $('toasts');
+    const el = document.createElement('div');
+    el.className = `toast t-${kind}`;
+    const ic = kind === 'success' ? 'check' : kind === 'error' ? 'alert-triangle' : 'info';
+    el.innerHTML = `<span class="toast-ic">${icons[ic]}</span><span class="toast-msg"></span>`;
+    el.querySelector('.toast-msg').textContent = msg;
+    if (action) {
+        const b = document.createElement('button');
+        b.className = 'toast-act';
+        b.textContent = action.label;
+        b.addEventListener('click', () => { action.fn(); el.remove(); });
+        el.appendChild(b);
+    }
+    box.appendChild(el);
+    while (box.children.length > 3) box.firstChild.remove();
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, action ? 6000 : 3500);
+}
+
+async function copyText(text, btn) {
+    if (!text || text === '—') return;
+    try { await navigator.clipboard.writeText(text); }
+    catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+    }
+    toast('Скопировано: ' + text, 'success');
+    if (btn) {
+        const old = btn.innerHTML;
+        btn.innerHTML = icons.check;
+        setTimeout(() => { btn.innerHTML = old; }, 1200);
+    }
+}
+// Счётчик занятостей: корректно переживает параллельные операции на одной кнопке
+function btnBusy(btn, label) {
+    const n = +(btn.dataset.busyN || 0) + 1;
+    btn.dataset.busyN = n;
+    if (n === 1) btn.dataset.orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spin small"></span><span>${label}</span>`;
+    return () => {
+        const left = +(btn.dataset.busyN || 1) - 1;
+        btn.dataset.busyN = left;
+        if (left <= 0) {
+            btn.innerHTML = btn.dataset.orig || btn.innerHTML;
+            btn.disabled = isProcessing;
+            delete btn.dataset.orig;
+            delete btn.dataset.busyN;
+        }
+    };
+}
+function setCountry(el, name, img) {
+    el.textContent = '';
+    if (!name) { el.textContent = '—'; return; }
+    if (img) {
+        const im = document.createElement('img');
+        im.className = 'flag';
+        im.src = img;
+        im.alt = '';
+        im.loading = 'lazy';
+        im.onerror = () => im.remove();
+        el.appendChild(im);
+    }
+    el.appendChild(document.createTextNode(name));
+}
+
+/* ================= Состояние UI ================= */
+function lockUI(btnId, label) {
+    document.querySelectorAll('button').forEach(b => { b.disabled = true; });
+    const btn = $(btnId);
+    const orig = btn.innerHTML;
+    btn.innerHTML = `<span class="spin small"></span><span>${label}</span>`;
+    $('mapLoader').classList.remove('hidden');
+    document.querySelectorAll('.stat-value').forEach(el => el.classList.add('skeleton'));
+    return orig;
+}
+function unlockUI(btnId, orig) {
+    const btn = $(btnId);
+    if (btn) btn.innerHTML = orig;
+    document.querySelectorAll('button').forEach(b => { b.disabled = false; });
+    $('mapLoader').classList.add('hidden');
+    document.querySelectorAll('.stat-value').forEach(el => el.classList.remove('skeleton'));
+}
+function inputError(msg) {
+    const p = $('inputError');
+    p.textContent = msg;
+    p.classList.remove('hidden');
+    $('inputWrap').classList.add('ring-error');
+    clearTimeout(errTimer);
+    errTimer = setTimeout(hideInputError, 3500);
+}
+function hideInputError() {
+    $('inputError').classList.add('hidden');
+    $('inputWrap').classList.remove('ring-error');
+}
+function toggleEraser() {
+    $('clearInputBtn').classList.toggle('visible', $('ipInput').value.length > 0);
+}
+
+/* ================= Карта: MapLibre GL 6 + OpenFreeMap ================= */
+const MAP_URL = 'https://cdn.jsdelivr.net/npm/maplibre-gl@6.19.0/dist/maplibre-gl.mjs';
+const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
+const HOME = [82.9204, 55.0302];
+let gl = null, map = null, marker = null, mapLoaded = false, pendingPoint = null;
+
+import(MAP_URL)
+    .then(m => { gl = m; initMap(); })
+    .catch(e => { console.warn('MapLibre не загрузился:', e); showMapError(); });
+
+function markerEl() {
+    const el = document.createElement('div');
+    el.className = 'marker-pin';
+    el.innerHTML = '<span class="marker-ring"></span><span class="marker-dot"></span>';
+    return el;
+}
+function initMap() {
+    if (!gl || map) return;
+    if (!document.createElement('canvas').getContext('webgl2')) { showMapError(); return; }
+    map = new gl.Map({ container: 'map', style: MAP_STYLE, center: HOME, zoom: 12 });
+    map.addControl(new gl.NavigationControl({ showCompass: false }), 'top-right');
+    map.on('load', () => {
+        mapLoaded = true;
+        hideMapError();
+        if (pendingPoint) { const p = pendingPoint; pendingPoint = null; setPoint(p[0], p[1]); }
+    });
+    map.on('error', e => {
+        console.warn('Карта:', e?.error?.message || e);
+        if (!mapLoaded) showMapError();
+    });
+}
+function setPoint(lng, lat, zoom = 13) {
+    if (!map) { pendingPoint = [lng, lat]; return; }
+    map.flyTo({ center: [lng, lat], zoom });
+    if (!marker) marker = new gl.Marker({ element: markerEl() });
+    marker.setLngLat([lng, lat]).addTo(map);
+}
+function resetMap() {
+    pendingPoint = null;
+    if (!map) return;
+    marker?.remove();
+    marker = null;
+    map.jumpTo({ center: HOME, zoom: 12 });
+    hideMapError();
+}
+function retryMap() {
+    hideMapError();
+    if (!gl) { location.reload(); return; }
+    map?.remove();
+    map = null; marker = null; mapLoaded = false;
+    initMap();
+}
+window.MapView = { setPoint, reset: resetMap, retry: retryMap };
+function showMapError() { $('mapError')?.classList.remove('hidden'); }
+function hideMapError() { $('mapError')?.classList.add('hidden'); }
+
+/* ================= Поиск IP ================= */
+async function performLookup(ip, self = false) {
+    const data = await fetchJSON(GEO_API(ip));
+    if (!data.success) throw new Error(data.message || 'IP не найден в базе');
+    renderResult(data, ip, self);
+}
+async function lookupIP() {
+    if (isProcessing) return;
+    const ip = $('ipInput').value.trim();
+    if (!ip) return inputError('Введите IP-адрес');
+    if (!validateIP(ip)) return inputError('Некорректный IP. Поддерживаются IPv4 и IPv6.');
+    hideInputError();
+    isProcessing = true;
+    const orig = lockUI('searchBtn', 'Поиск…');
+    try { await performLookup(ip); }
+    catch (e) { toast(e.message || 'Ошибка запроса', 'error'); }
+    finally { unlockUI('searchBtn', orig); isProcessing = false; }
+}
+async function detectMyIP(btn = $('detectBtn')) {
+    if (isProcessing) return;
+    isProcessing = true;
+    const orig = lockUI(btn.id || 'detectBtn', 'Определяем…');
+    try {
+        const { ip } = await fetchJSON(SELF_API);
+        if (!ip) throw new Error('ipify не вернул IP');
+        $('ipInput').value = ip;
+        toggleEraser();
+        await performLookup(ip, true);
+        toast('Ваш публичный IP: ' + ip, 'success');
+    } catch (e) { toast(e.message || 'Не удалось определить IP', 'error'); }
+    finally { unlockUI(btn.id || 'detectBtn', orig); isProcessing = false; }
+}
+
+function renderResult(d, ip, self) {
+    $('netInfo').classList.remove('hidden');
+    $('netSource').textContent = self ? 'Ваш публичный IP' : 'IP-адрес';
+    $('netIP').textContent = d.ip || ip;
+    $('netTime').textContent = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    $('netISP').textContent = d.connection?.isp || '—';
+    $('netASN').textContent = d.connection?.asn ? 'AS' + d.connection.asn : '—';
+    $('netOrg').textContent = d.connection?.org || '—';
+    setCountry($('netCountry'), d.country, d.flag?.img || (d.country_code ? ccFlag(d.country_code) : null));
+    $('netTZ').textContent = d.timezone?.id || '—';
+    $('netType').textContent = d.type || (ip.includes(':') ? 'IPv6' : 'IPv4');
+
+    const known = dnsIndex[canonIP(d.ip || ip)];
+    $('dnsBadge').classList.toggle('hidden', !known);
+    if (known) {
+        $('dnsBadgeText').textContent = 'Публичный DNS · ' + known.provider;
+        $('dnsBadge').dataset.ip = d.ip || ip;
+    }
+
+    $('resCity').textContent = d.city || '—';
+    $('resRegion').textContent = d.region || '—';
+    const ok = Number.isFinite(d.latitude) && Number.isFinite(d.longitude);
+    lastCoords = ok ? `${d.latitude.toFixed(4)}, ${d.longitude.toFixed(4)}` : '';
+    $('resCoords').textContent = lastCoords || '—';
+    if (ok) setPoint(d.longitude, d.latitude);
+
+    if (!$('pdInput').value.trim()) $('pdInput').value = d.ip || ip;
+
+    scoreAccuracy(d);
+    pushHistory(d.ip || ip);
+}
+
+function scoreAccuracy(d) {
+    let s = 0;
+    if (d.city) s += 30;
+    if (d.postal) s += 20;
+    if (d.region) s += 10;
+    if (Number.isFinite(d.latitude) && Number.isFinite(d.longitude)) s += 20;
+    if (d.connection?.asn) s += 20;
+    $('accuracyBar').style.width = s + '%';
+    $('accuracyType').textContent = s >= 80 ? 'Высокая детализация: город, индекс, координаты'
+        : s >= 50 ? 'Средняя детализация: город/регион'
+        : 'Низкая детализация: уровень страны';
+    const el = $('accuracyVal');
+    if (REDUCED) { el.textContent = s + '%'; return; }
+    const from = parseInt(el.textContent, 10) || 0;
+    const id = ++accAnim, t0 = performance.now();
+    const step = now => {
+        if (id !== accAnim) return;
+        const k = Math.min(1, (now - t0) / 800);
+        el.textContent = Math.round(from + (s - from) * (1 - Math.pow(1 - k, 3))) + '%';
+        if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+}
+
+/* ================= WebRTC leak: реальные ICE-кандидаты через публичный STUN ================= */
+const STUN_SERVERS = ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'];
+
+function webRTCLeak(timeoutMs = 6000) {
+    return new Promise((resolve, reject) => {
+        if (!('RTCPeerConnection' in window)) { reject(new Error('WebRTC не поддерживается этим браузером')); return; }
+        let pc;
+        try { pc = new RTCPeerConnection({ iceServers: STUN_SERVERS.map(urls => ({ urls })) }); }
+        catch (e) { reject(new Error('WebRTC заблокирован настройками браузера')); return; }
+        const found = new Map();
+        let mdns = false, done = false;
+        const finish = () => {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            try { pc.close(); } catch {}
+            resolve({ list: [...found.values()], mdns });
+        };
+        const timer = setTimeout(finish, timeoutMs);
+        pc.onicecandidate = e => {
+            if (!e.candidate) { finish(); return; }
+            const c = e.candidate;
+            const addr = c.address || (String(c.candidate || '').split(' ')[4] || '');
+            const type = c.type || (String(c.candidate || '').match(/typ (\w+)/) || [])[1] || 'host';
+            if (!addr) return;
+            if (addr.endsWith('.local')) { mdns = true; return; }
+            if (validateIP(addr) && !found.has(addr)) found.set(addr, { ip: addr, type });
+        };
+        pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') finish(); };
+        try { pc.createDataChannel('leak'); } catch {}
+        pc.createOffer()
+            .then(o => pc.setLocalDescription(o))
+            .catch(() => { clearTimeout(timer); try { pc.close(); } catch {}; reject(new Error('WebRTC не смог собрать кандидатов')); });
+    });
+}
+function wrChip(entry, clickable) {
+    const el = document.createElement(clickable ? 'button' : 'span');
+    el.className = 'wr-chip ' + (clickable ? 'pub' : 'priv');
+    if (clickable) el.dataset.wrIp = entry.ip;
+    const ip = document.createElement('span');
+    ip.className = 'wr-ip mono';
+    ip.textContent = entry.ip;
+    const t = document.createElement('span');
+    t.className = 'wr-type';
+    t.textContent = entry.label;
+    el.append(ip, t);
+    if (!clickable && entry.title) el.title = entry.title;
+    return el;
+}
+function renderWebRTC({ list, mdns }) {
+    const box = $('webrtcResult');
+    box.innerHTML = '';
+    const publics = list.filter(x => !isPrivateIP(x.ip));
+    const privates = list.filter(x => isPrivateIP(x.ip));
+    publics.sort((a, b) => (a.type === 'srflx' ? 0 : 1) - (b.type === 'srflx' ? 0 : 1));
+    for (const p of publics) box.appendChild(wrChip({ ip: p.ip, label: 'публичный · ' + p.type }, true));
+    for (const p of privates) box.appendChild(wrChip({ ip: p.ip, label: 'локальный · ' + p.type, title: 'Локальный адрес — провайдер по нему не определить' }, false));
+    if (mdns) box.appendChild(wrChip({ ip: 'скрыт браузером', label: 'локальный · mDNS', title: 'Браузер маскирует локальный IP через mDNS' }, false));
+    if (!box.children.length) {
+        const s = document.createElement('span');
+        s.className = 'wr-status err';
+        s.textContent = 'WebRTC заблокирован браузером — публичный IP не получен. Введите IP вручную ниже.';
+        box.appendChild(s);
+        return;
+    }
+    const pick = publics[0];
+    if (pick) {
+        const chip = box.querySelector('.wr-chip.pub');
+        chip?.classList.add('active');
+        if (!$('pdInput').value.trim()) {
+            $('pdInput').value = pick.ip;
+            detectProviderUI($('pdBtn'));
+            toast('WebRTC: публичный IP ' + pick.ip + ' подставлен в детектор', 'success');
+        }
+    }
+}
+async function runWebRTC(btn = $('webrtcBtn')) {
+    const id = ++wrAnim;
+    const restore = btnBusy(btn, 'Сбор…');
+    const box = $('webrtcResult');
+    box.innerHTML = '<span class="wr-status"><span class="spin small dark"></span>сбор ICE-кандидатов через STUN…</span>';
+    try {
+        const res = await webRTCLeak();
+        if (id !== wrAnim) return;
+        renderWebRTC(res);
+    } catch (e) {
+        if (id !== wrAnim) return;
+        box.innerHTML = '';
+        const s = document.createElement('span');
+        s.className = 'wr-status err';
+        s.textContent = e.message || 'WebRTC недоступен';
+        box.appendChild(s);
+    } finally { restore(); }
+}
+
+/* ================= Whoami-опрос DoH-резолверов (реальные данные) ================= */
+const RESOLVERS = [
+    { id: 'google',     name: 'Google',     doh: 'https://dns.google/resolve' },
+    { id: 'cloudflare', name: 'Cloudflare', doh: 'https://cloudflare-dns.com/dns-query' },
+    { id: 'quad9',      name: 'Quad9',      doh: 'https://dns.quad9.net/dns-query' },
+    { id: 'adguard',    name: 'AdGuard',    doh: 'https://dns.adguard-dns.com/dns-query' }
+];
+function renderResolversIdle() {
+    $('resolverGrid').innerHTML = RESOLVERS.map(r => `
+        <div class="resolver-card" id="rc-${r.id}">
+            <div class="rc-top"><span class="rc-dot"></span><span class="rc-name">${r.name}</span><span class="rc-dnssec hidden"></span></div>
+            <div class="rc-ip mono">не проверено</div>
+            <div class="rc-meta"><span class="rc-latency">— ms</span><button class="rc-use hidden" data-ip="">→ провайдер</button></div>
+            <div class="rc-bar"><i style="width:0%"></i></div>
+        </div>`).join('');
+}
+function extractIP(s) {
+    const v4 = s.match(/\b(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\b/);
+    if (v4 && validateIP(v4[1])) return v4[1];
+    const v6 = s.match(/\b([0-9a-fA-F]{0,4}(?::[0-9a-fA-F]{0,4}){2,7})\b/);
+    if (v6 && validateIP(v6[1])) return v6[1];
+    return null;
+}
+async function dohQuery(doh, name, type, ms = 9000) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), ms);
+    const t0 = performance.now();
+    try {
+        const res = await fetch(`${doh}?name=${encodeURIComponent(name)}&type=${type}`, {
+            headers: { accept: 'application/dns-json' }, signal: ctl.signal
+        });
+        const j = await res.json();
+        return { j, ms: Math.round(performance.now() - t0) };
+    } finally { clearTimeout(t); }
+}
+async function probeOne(r) {
+    const { j, ms } = await dohQuery(r.doh, 'whoami.ds.akahelp.net', 'TXT');
+    const txt = (j.Answer || []).map(a => String(a.data || '')).join(' ');
+    const ip = extractIP(txt);
+    if (!ip) throw new Error('whoami не вернул IP');
+    return { ip, ms, dnssec: j.AD === true };
+}
+function updateCard(id, o) {
+    const c = $('rc-' + id);
+    c.className = 'resolver-card ' + o.cls;
+    c.querySelector('.rc-ip').textContent = o.ip;
+    c.querySelector('.rc-latency').textContent = o.lat;
+    const bar = c.querySelector('.rc-bar i');
+    bar.style.width = o.barW + '%';
+    bar.style.background = o.barColor;
+    const ds = c.querySelector('.rc-dnssec');
+    ds.classList.toggle('hidden', !o.dnssec);
+    if (o.dnssec) ds.innerHTML = icons.lock + 'DNSSEC';
+    const use = c.querySelector('.rc-use');
+    use.classList.toggle('hidden', !o.useIp);
+    if (o.useIp) use.dataset.ip = o.useIp;
+}
+async function probeResolvers(btn) {
+    const restore = btnBusy(btn, 'Опрос…');
+    RESOLVERS.forEach(r => updateCard(r.id, { cls: 'loading', ip: 'опрос…', lat: '— ms', barW: 0, barColor: 'var(--green-500)', dnssec: false, useIp: '' }));
+    let okCount = 0;
+    await Promise.all(RESOLVERS.map(async r => {
+        try {
+            const res = await probeOne(r);
+            okCount++;
+            const w = Math.min(100, Math.max(8, res.ms / 4));
+            const color = res.ms < 80 ? 'var(--green-500)' : res.ms < 180 ? 'var(--amber-500)' : 'var(--red-600)';
+            updateCard(r.id, { cls: 'ok', ip: res.ip, lat: res.ms + ' ms', barW: w, barColor: color, dnssec: res.dnssec, useIp: res.ip });
+        } catch {
+            updateCard(r.id, { cls: 'fail', ip: 'недоступно из браузера', lat: '—', barW: 0, barColor: 'var(--green-500)', dnssec: false, useIp: '' });
+        }
+    }));
+    restore();
+    toast(okCount ? `Опрос завершён: ${okCount} из ${RESOLVERS.length} резолверов ответили` : 'Резолверы недоступны из браузера', okCount ? 'success' : 'error');
+}
+
+/* ================= Детектор DNS-провайдера (реальные PTR + ASN + база) ================= */
+function expandIPv6(ip) {
+    const c = canonIP(ip);
+    if (!c.includes('::')) return c.split(':').map(g => g.padStart(4, '0')).join('');
+    const [head, tail] = c.split('::');
+    const h = head ? head.split(':') : [];
+    const t = tail ? tail.split(':') : [];
+    const mid = Array(8 - h.length - t.length).fill('0');
+    return [...h, ...mid, ...t].map(g => g.padStart(4, '0')).join('');
+}
+function arpaName(ip) {
+    if (ip.includes(':')) return expandIPv6(ip).split('').reverse().join('.') + '.ip6.arpa';
+    return ip.split('.').reverse().join('.') + '.in-addr.arpa';
+}
+async function reverseDNS(ip) {
+    const { j } = await dohQuery('https://dns.google/resolve', arpaName(ip), 'PTR');
+    const a = (j.Answer || []).find(x => x.data);
+    return a ? String(a.data).replace(/^"|"$/g, '').replace(/\.$/, '') : null;
+}
+function providerFromHost(host) {
+    if (!host) return null;
+    const h = host.toLowerCase();
+    const map = [['google', 'Google'], ['cloudflare', 'Cloudflare'], ['quad9', 'Quad9'],
+        ['opendns', 'OpenDNS'], ['adguard', 'AdGuard'], ['yandex', 'Yandex'],
+        ['cleanbrowsing', 'CleanBrowsing'], ['controld', 'Control D'],
+        ['level3', 'Level3 / Lumen'], ['lumen', 'Level3 / Lumen'], ['verisign', 'Verisign'],
+        ['neustar', 'Neustar'], ['comodo', 'Comodo']];
+    for (const [k, v] of map) if (h.includes(k)) return v;
+    return null;
+}
+async function detectProvider(ip) {
+    const db = dnsIndex[canonIP(ip)];
+    const [ptrR, geoR] = await Promise.allSettled([reverseDNS(ip), fetchJSON(GEO_API(ip))]);
+    const ptr = ptrR.status === 'fulfilled' ? ptrR.value : null;
+    const geo = geoR.status === 'fulfilled' && geoR.value?.success ? geoR.value : null;
+    const cc = geo?.country_code || db?.country || null;
+    return {
+        ip, ptr,
+        dbProvider: db?.provider || null,
+        org: geo?.connection?.org || null,
+        asn: geo?.connection?.asn || null,
+        country: geo?.country || null,
+        flagImg: geo?.flag?.img || (cc ? ccFlag(cc) : null)
+    };
+}
+// Пересборка результата только из включённых источников — без повторных запросов
+function applySources(r) {
+    const dbP = srcState.db ? r.dbProvider : null;
+    const ptr = srcState.ptr ? r.ptr : null;
+    const org = srcState.asn ? r.org : null;
+    return {
+        ip: r.ip,
+        provider: dbP || providerFromHost(ptr) || org || 'Не удалось определить',
+        ptr, org,
+        asn: srcState.asn ? r.asn : null,
+        country: srcState.asn ? r.country : null,
+        flagImg: srcState.asn ? r.flagImg : null
+    };
+}
+function renderProvider(v) {
+    const box = $('pdResult');
+    const srcBtn = (key, cls, label) =>
+        `<button class="src-tag ${cls} ${srcState[key] ? 'on' : 'off'}" data-src="${key}" aria-pressed="${srcState[key]}" title="Включить/выключить источник">${srcState[key] ? icons.check : icons.x}${label}</button>`;
+    box.innerHTML = `
+        <div class="pd-anim">
+            <div class="pd-main"><span class="pd-provider"></span><span class="pd-ip mono"></span></div>
+            <div class="pd-grid">
+                <div><label>ASN</label><span class="mono pd-asn"></span></div>
+                <div><label>Организация</label><span class="pd-org"></span></div>
+                <div><label>Страна</label><span class="pd-country"></span></div>
+                <div><label>PTR-запись</label><span class="mono pd-ptr"></span></div>
+            </div>
+            <div class="pd-sources">
+                <span class="src-note">Источники (клик — вкл/выкл):</span>
+                ${srcBtn('db', 'db', 'база DNS')}
+                ${srcBtn('ptr', 'ptr', 'PTR')}
+                ${srcBtn('asn', 'asn', 'ASN')}
+            </div>
+        </div>`;
+    box.querySelector('.pd-provider').textContent = v.provider;
+    box.querySelector('.pd-ip').textContent = v.ip;
+    box.querySelector('.pd-asn').textContent = v.asn ? 'AS' + v.asn : '—';
+    box.querySelector('.pd-org').textContent = v.org || '—';
+    box.querySelector('.pd-ptr').textContent = v.ptr || '—';
+    setCountry(box.querySelector('.pd-country'), v.country, v.flagImg);
+}
+async function detectProviderUI(btn) {
+    const ip = $('pdInput').value.trim();
+    if (!validateIP(ip)) { toast('Введите корректный IP резолвера', 'error'); return; }
+    const id = ++pdAnim;
+    const restore = btnBusy(btn, 'Определяем…');
+    const box = $('pdResult');
+    box.classList.remove('hidden');
+    box.innerHTML = '<div class="pd-loading"><span class="spin small dark"></span> Опрашиваем PTR и ASN…</div>';
+    try {
+        const raw = await detectProvider(ip);
+        if (id !== pdAnim) return;
+        lastProviderRaw = raw;
+        renderProvider(applySources(raw));
+    } catch (e) {
+        if (id !== pdAnim) return;
+        box.innerHTML = '<div class="pd-error"></div>';
+        box.firstChild.textContent = e.message || 'Ошибка определения';
+    } finally { restore(); }
+}
+function runProviderFor(ip) {
+    $('pdInput').value = ip;
+    $('pdResult').scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'center' });
+    detectProviderUI($('pdBtn'));
+}
+
+/* ================= История (localStorage) + undo ================= */
+function loadHistory() {
+    try { return JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; }
+    catch { return []; }
+}
+function saveHistory(h) {
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(h)); } catch {}
+}
+function pushHistory(ip) {
+    let h = loadHistory().filter(x => x !== ip);
+    h.unshift(ip);
+    h = h.slice(0, 6);
+    saveHistory(h);
+    renderHistory(h);
+}
+function renderHistory(h = loadHistory()) {
+    const box = $('historyChips');
+    box.innerHTML = '';
+    $('historyRow').classList.toggle('hidden', h.length === 0);
+    for (const ip of h) {
+        const item = document.createElement('span');
+        item.className = 'hist-item';
+        const b = document.createElement('button');
+        b.className = 'chip';
+        b.textContent = ip;
+        b.dataset.ip = ip;
+        const x = document.createElement('button');
+        x.className = 'chip-x';
+        x.dataset.del = ip;
+        x.title = 'Удалить из истории';
+        x.setAttribute('aria-label', 'Удалить ' + ip + ' из истории');
+        x.innerHTML = icons.x;
+        item.append(b, x);
+        box.appendChild(item);
+    }
+}
+function removeHistory(ip) {
+    const prev = loadHistory();
+    const next = prev.filter(x => x !== ip);
+    saveHistory(next);
+    renderHistory(next);
+    toast('Удалено из истории: ' + ip, 'info', { label: 'Вернуть', fn: () => { saveHistory(prev); renderHistory(prev); } });
+}
+function clearHistory() {
+    const prev = loadHistory();
+    if (!prev.length) return;
+    saveHistory([]);
+    renderHistory([]);
+    toast('История очищена', 'info', { label: 'Вернуть', fn: () => { saveHistory(prev); renderHistory(prev); } });
+}
+
+/* ================= Сброс ================= */
+function resetApp() {
+    if (isProcessing) return;
+    $('ipInput').value = '';
+    toggleEraser();
+    hideInputError();
+    ['netIP', 'netISP', 'netASN', 'netOrg', 'netCountry', 'netTZ', 'netType', 'resCity', 'resRegion', 'resCoords']
+        .forEach(id => { $(id).textContent = '—'; });
+    $('netTime').textContent = '';
+    $('netInfo').classList.add('hidden');
+    $('dnsBadge').classList.add('hidden');
+    $('accuracyBar').style.width = '0%';
+    $('accuracyVal').textContent = '0%';
+    $('accuracyType').textContent = 'Введите IP, чтобы оценить полноту геоданных';
+    lastCoords = '';
+    resetMap();
+    hideMapError();
+}
+
+/* ================= События ================= */
+document.addEventListener('DOMContentLoaded', () => {
+    replaceIcons();
+    renderResolversIdle();
+    const input = $('ipInput');
+    toggleEraser();
+    renderHistory();
+
+    input.addEventListener('input', () => {
+        toggleEraser();
+        hideInputError();
+        clearTimeout(vt);
+        const v = input.value.trim();
+        if (/^\d{1,3}(\.\d{1,3}){3}$/.test(v)) {
+            vt = setTimeout(() => { if (!validateIP(v)) inputError('Некорректный IPv4-адрес'); }, 400);
+        }
+    });
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); lookupIP(); } });
+    input.addEventListener('paste', () => setTimeout(() => {
+        const v = input.value.trim();
+        if (v && !validateIP(v)) inputError('Некорректный IP. Поддерживаются IPv4 и IPv6.');
+    }, 0));
+    $('pdInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); detectProviderUI($('pdBtn')); } });
+
+    $('clearInputBtn').addEventListener('click', () => { resetApp(); input.focus(); });
+    $('copyIPBtn').addEventListener('click', e => copyText($('netIP').textContent, e.currentTarget));
+    $('copyCoordsBtn').addEventListener('click', e => copyText(lastCoords, e.currentTarget));
+    $('historyClear').addEventListener('click', clearHistory);
+    $('dnsBadge').addEventListener('click', () => { const ip = $('dnsBadge').dataset.ip; if (ip) runProviderFor(ip); });
+
+    document.addEventListener('click', e => {
+        const del = e.target.closest('.chip-x[data-del]');
+        if (del) { removeHistory(del.dataset.del); return; }
+        const st = e.target.closest('.src-tag[data-src]');
+        if (st) {
+            const k = st.dataset.src;
+            srcState[k] = !srcState[k];
+            if (lastProviderRaw) renderProvider(applySources(lastProviderRaw));
+            return;
+        }
+        const wr = e.target.closest('.wr-chip[data-wr-ip]');
+        if (wr) {
+            document.querySelectorAll('.wr-chip.active').forEach(c => c.classList.remove('active'));
+            wr.classList.add('active');
+            runProviderFor(wr.dataset.wrIp);
+            return;
+        }
+        const use = e.target.closest('.rc-use[data-ip]');
+        if (use && use.dataset.ip) { runProviderFor(use.dataset.ip); return; }
+        const pd = e.target.closest('.pd-chip[data-pd-ip]');
+        if (pd) { runProviderFor(pd.dataset.pdIp); return; }
+        const chip = e.target.closest('.chip[data-ip]');
+        if (chip && !isProcessing) {
+            input.value = chip.dataset.ip;
+            toggleEraser();
+            lookupIP();
+        }
+    });
+    document.addEventListener('keydown', e => {
+        const tag = document.activeElement?.tagName || '';
+        if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA') { e.preventDefault(); input.focus(); }
+    });
+
+    // WebRTC-leak запускается сам и сразу подставляет найденный публичный IP в детектор
+    runWebRTC();
+});
+</script>
+</body>
+</html>

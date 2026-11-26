@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 240" role="img" aria-labelledby="t">
+  <title id="t">GeOIP — IP-локатор на открытых данных</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#111D33"/>
+      <stop offset=".55" stop-color="#0B1220"/>
+      <stop offset="1" stop-color="#0E1C30"/>
+    </linearGradient>
+    <linearGradient id="globe" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#34D399"/>
+      <stop offset=".5" stop-color="#22D3EE"/>
+      <stop offset="1" stop-color="#38BDF8"/>
+    </linearGradient>
+    <radialGradient id="sphere" cx=".35" cy=".3" r=".9">
+      <stop offset="0" stop-color="#34D399" stop-opacity=".3"/>
+      <stop offset=".55" stop-color="#0EA5E9" stop-opacity=".14"/>
+      <stop offset="1" stop-color="#0EA5E9" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowG" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#22C55E" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#22C55E" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowS" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#0EA5E9" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#0EA5E9" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M48 0H0V48" fill="none" stroke="#38BDF8" stroke-opacity=".06"/>
+    </pattern>
+    <clipPath id="card"><rect x="4" y="4" width="712" height="232" rx="32"/></clipPath>
+    <filter id="pin" x="-80%" y="-80%" width="260%" height="260%">
+      <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#F59E0B" flood-opacity=".85"/>
+    </filter>
+  </defs>
+
+  <rect x="4" y="4" width="712" height="232" rx="32" fill="url(#bg)"/>
+  <g clip-path="url(#card)">
+    <rect x="4" y="4" width="712" height="232" fill="url(#grid)"/>
+    <ellipse cx="150" cy="30" rx="220" ry="120" fill="url(#glowG)"/>
+    <ellipse cx="620" cy="220" rx="240" ry="130" fill="url(#glowS)"/>
+    <path d="M40 64 Q360 8 684 70" fill="none" stroke="#38BDF8" stroke-opacity=".22" stroke-width="2" stroke-dasharray="3 9">
+      <animate attributeName="stroke-dashoffset" values="0;-48" dur="7s" repeatCount="indefinite"/>
+    </path>
+    <path d="M56 198 Q360 244 664 178" fill="none" stroke="#34D399" stroke-opacity=".28" stroke-width="2" stroke-dasharray="3 9">
+      <animate attributeName="stroke-dashoffset" values="0;-48" dur="6s" repeatCount="indefinite"/>
+    </path>
+    <circle cx="56" cy="198" r="3" fill="#34D399" fill-opacity=".5"/>
+    <circle cx="664" cy="178" r="3" fill="#34D399" fill-opacity=".5"/>
+    <circle cx="684" cy="70" r="3" fill="#38BDF8" fill-opacity=".5"/>
+  </g>
+  <rect x="4.5" y="4.5" width="711" height="231" rx="31.5" fill="none" stroke="#38BDF8" stroke-opacity=".16"/>
+
+  <!-- Ge · IP — монолинейные буквы, O — глобус -->
+  <g fill="none" stroke="#E8F0FB" stroke-width="15" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M190 88 A44 44 0 1 0 200 120 H172"/>
+    <path d="M236 130 H300 M300 130 A32 32 0 1 0 289 155"/>
+    <path d="M512 74 V162"/>
+    <path d="M552 162 V74 H578 A27 27 0 0 1 578 128 H552"/>
+  </g>
+
+  <!-- Глобус вместо O -->
+  <circle cx="404" cy="118" r="42" fill="url(#sphere)"/>
+  <ellipse cx="404" cy="118" rx="21" ry="42" fill="none" stroke="#7DD3FC" stroke-opacity=".75" stroke-width="5"/>
+  <path d="M362 118 H446 M368 96 Q404 84 440 96 M368 140 Q404 152 440 140"
+        fill="none" stroke="#7DD3FC" stroke-opacity=".6" stroke-width="4.5" stroke-linecap="round"/>
+  <circle cx="404" cy="118" r="50" fill="none" stroke="url(#globe)" stroke-width="15"/>
+
+  <!-- Геометка с пульсом -->
+  <circle cx="434" cy="86" r="13" fill="none" stroke="#F59E0B" stroke-width="2" stroke-opacity=".5">
+    <animate attributeName="r" values="10;22" dur="2.6s" repeatCount="indefinite"/>
+    <animate attributeName="stroke-opacity" values=".55;0" dur="2.6s" repeatCount="indefinite"/>
+  </circle>
+  <circle cx="434" cy="86" r="7" fill="#F59E0B" stroke="#0B1220" stroke-width="3" filter="url(#pin)"/>
+
+  <path d="M28 28 h12 M34 22 v12" stroke="#34D399" stroke-opacity=".5" stroke-width="2" stroke-linecap="round"/>
+  <text x="360" y="203" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+        font-size="13" letter-spacing="4" fill="#8FA3BF">IP · GEO · DNS · OPEN DATA</text>
+  <text x="688" y="224" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+        font-size="10" letter-spacing="1" fill="#64748B" fill-opacity=".7">55.03° N · 82.92° E</text>
+</svg>
